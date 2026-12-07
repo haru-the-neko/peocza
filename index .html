@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0912">
+<title>For Czarina</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,400&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* One dark night scene. The stage holds the live bouquet; the only words are the message, which fades in beside or beneath it. */
+:root {
+  --bg: #0b0912;          /* aubergine night, with a hint of blue */
+  --line: #2a2338;        /* hairline around the stage */
+  --accent: #ff86a8;      /* petal pink */
+  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { overscroll-behavior: none; }
+body { background: var(--bg); color: #fff0f4; font: 14px/1.5 var(--font-mono); margin: 0; }
+.page {
+  max-width: 1040px; margin: 0 auto; min-height: 100vh; min-height: 100svh;
+  padding-block: 14px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; justify-content: center;
+}
+.stage {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 86% 13%, rgba(255, 228, 196, .24), rgba(255, 190, 180, .07) 14%, transparent 30%),   /* moonlight */
+    radial-gradient(ellipse 52% 50% at 50% 50%, rgba(10, 4, 16, .38), transparent 72%),                                     /* a soft shadow behind the bouquet lifts its silhouette */
+    linear-gradient(180deg, #130a1d 0%, #230f2b 42%, #35132f 76%, #451b38 100%);          /* deep wine sky fading to dusky rose at the ground */
+  overflow: hidden;
+  margin-inline: auto; max-width: 100%; container-type: inline-size;
+}
+canvas { display: block; width: 100%; touch-action: pan-y; cursor: crosshair; }
+/* the message: warm petal-cream script that rises out of the dark one word at a time, with a soft glow like candlelight */
+.note {
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--band, 90px); margin: 0; padding: 0 8% 1.2%; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  font: italic 400 clamp(1rem, 2.6vw, 1.65rem)/1.4 var(--font-display); font-size: clamp(1rem, 3.3cqw, 1.65rem);
+  color: #ffe9f0; text-align: center; text-wrap: balance;
+  text-shadow: 0 0 16px rgba(255, 140, 180, .55), 0 0 2px rgba(255, 214, 226, .5), 0 1px 14px rgba(14, 4, 20, .95);
+}
+.note .m { display: inline; }
+.w { display: inline-block; transition: opacity 1.4s ease, transform 1.8s cubic-bezier(.2, .7, .2, 1), filter 1.4s ease; }
+.js .w { opacity: 0; transform: translateY(.45em); filter: blur(4px); }
+.js .w.on { opacity: 1; transform: none; filter: none; }
+.nb { display: block; }
+.stage.land .note, .stage.land .nb { display: contents; }
+.stage.land .m { position: absolute; top: 70%; width: 23%; transform: translateY(-50%); pointer-events: none; font-size: clamp(1rem, 2.3cqw, 1.7rem); line-height: 1.45; text-wrap: balance; }
+.stage.land .m1 { left: 3%; text-align: center; }
+.stage.land .m2 { right: 3%; text-align: center; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* sound needs one touch the first time (browsers insist); until then a quiet, wordless invitation */
+.gate { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 50%, rgba(11, 6, 18, .72), rgba(11, 6, 18, .55)); border: 0; padding: 0; cursor: pointer; color: var(--accent); transition: opacity .9s ease; -webkit-tap-highlight-color: transparent; }
+.gate[hidden] { display: none; }
+.gate.gone { opacity: 0; pointer-events: none; }
+.gate span { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; border: 1.5px solid currentColor; animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 134, 168, .35); } 50% { transform: scale(1.06); box-shadow: 0 0 0 16px rgba(255, 134, 168, 0); } }
+@media (max-width: 560px) {
+  .page { padding-block: 10px; }
+  .stage { max-width: none; margin-inline: -16px; border-radius: 0; border-inline: 0; }
+}   /* phones: the stage runs edge to edge so the art can be as wide as the screen */
+@media (prefers-reduced-motion: reduce) { .w, .gate span { transition: none; animation: none; } }
+</style>
+</head>
+<body><div class="page">
+  <div class="stage">
+    <canvas id="art" role="img" aria-label="A bouquet of pink, coral and white peonies with green leaves, hand-tied with a pink ribbon, drawn in coloured text characters. The peonies open from tight buds, sway in a breeze, and drop petals while stars twinkle and fireflies drift. A bee and a blue butterfly visit now and then."></canvas>
+    <p class="note" id="note"><span class="nb"><span class="m m1">I couldn’t buy you peonies just yet,</span> <span class="m m2">so I made you some — ones that won’t wither away.</span></span></p>
+    <button class="gate" id="gate" type="button" aria-label="Tap to begin, with sound" hidden><span><svg viewBox="0 0 16 16" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6h2.6L8.5 3v10L5.1 10H2.5z" fill="currentColor" stroke="none"/><path d="M11 5.6a3.6 3.6 0 0 1 0 4.8M12.8 3.8a6.2 6.2 0 0 1 0 8.4"/></svg></span></button>
+  </div>
+</div>
+
+<script>
+(() => {
+  let COLS = 100, ROWS = 52, PAD = 3, NC = COLS * ROWS, SCALE = 33;   // set from the screen width (see setGrid)
+  const FIT = (w) => (w < 520 ? 1.0 : 1);                           // phones: the art fills more of the width
+  let colCap = 168;
+  const pickCols = (w) => Math.min(colCap, Math.max(64, Math.round(w / (w < 520 ? 4.3 : w < 820 ? 5.8 : 6.6) / 4) * 4));   // roughly 5-7 px per character
+  const stageEl = document.querySelector(".stage"), pageEl = document.querySelector(".page"), phoneMQ = matchMedia("(max-width: 560px)"), compactMQ = matchMedia("(max-width: 560px), (max-height: 520px)");
+  const portraitPlan = (w) => {                                      // tall picture: bouquet in the middle, greeting in the sky above it, message in a band below it
+    const cols = pickCols(w), g = (cols / 100) * FIT(w), rows = Math.round(52 * g), pad = w < 520 ? 2 : 3, fs = Math.min(26.4, Math.max(16, 0.033 * w)), padb = Math.ceil((2.5 * 1.4 * fs + 16) / ((2 * w) / cols));
+    return { land: false, w, cols, rows, pad, padb, g, k: 1, ar: cols / (2 * (rows + 2 * pad + padb)) };
+  };
+  const landPlan = (w, h) => {                                       // wide picture: a bigger bouquet, with the greeting on its left and the message on its right
+    const cwT = Math.max(4.2, Math.min(5.6, h / 108)), cols = Math.min(colCap, Math.round(w / cwT)), cw = w / cols, pad = 3, rt = Math.floor(h / (2 * cw)), rows = Math.max(24, rt - 2 * pad);
+    return { land: true, w, cols, rows, pad, padb: 0, g: rows / 52, k: 1.05, ar: cols / (2 * (rows + 2 * pad)) };
+  };
+  const coarse = matchMedia("(pointer: coarse)");
+  let wRef = innerWidth, hRef = innerHeight;
+  const viewH = () => { if (coarse.matches && Math.abs(innerWidth - wRef) < 2 && Math.abs(innerHeight - hRef) < 0.25 * hRef) return hRef; wRef = innerWidth; hRef = innerHeight; return hRef; };   // on touch screens ignore the browser bar sliding in and out; only rotation refits
+  const fitPlan = () => {                                            // the biggest picture that still fits the window, and how to lay it out
+    const root = getComputedStyle(document.documentElement), safe = (parseFloat(root.paddingTop) || 0) + (parseFloat(root.paddingBottom) || 0), vh = viewH(), chrome = 30;
+    if (phoneMQ.matches) { const full = pageEl.clientWidth, p0 = portraitPlan(full); return portraitPlan(Math.max(300, Math.min(full, Math.floor(Math.max(380, vh - chrome - safe) * p0.ar)))); }
+    const cs = getComputedStyle(pageEl), avail = pageEl.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2, maxH = Math.max(compactMQ.matches ? 280 : 420, vh - chrome - safe);
+    if (avail / maxH >= 1.2) return landPlan(Math.floor(Math.min(avail, maxH * 2.3)), maxH);
+    let w = avail; for (let k = 0; k < 4; k++) { const w2 = Math.min(avail, maxH * portraitPlan(w).ar); if (Math.abs(w2 - w) < 2) break; w = w2; }
+    return portraitPlan(Math.max(300, Math.floor(w)));
+  };
+  const P0 = fitPlan(), W0 = P0.w || 1000, COLS0 = P0.cols;
+  const SCALEB = 33 * P0.g * P0.k, DENS = Math.max(0.55, (SCALEB / 33) ** 2 * 0.42);   // the model carries enough points for the finest grid this screen will use
+  colCap = COLS0; const COLMIN = Math.max(64, Math.round(COLS0 * 0.62 / 4) * 4);   // the automatic fallback never goes coarser than this
+  const CRZ = 0.012;
+  let GAINK = 1, RLUT = new Uint8Array(256), GS = 1, SC = 33, ZM = 1, GX = 0, GA = 0, gT0 = -1, gNext = 1e9, gDir = -1, gShed = [];   // camera scale, zoom, and the wind (direction-signed strength, strength)
+  let KS = 1, NARROW = W0 < 520, FONT1 = "", FONTK = "";             // KS keeps the bee, butterfly and lights the same size on screen whatever the grid
+  const RAMP = ".:-+*#%@";
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const PI2 = Math.PI * 2, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const sstep = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const hash = (n) => { n = Math.imul(n ^ (n >>> 15), 2246822507); n = Math.imul(n ^ (n >>> 13), 3266489909); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  const seeded = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const rnd = seeded(11);
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(PI2 * rnd());
+  const mixc = (a, b, t) => { t = clamp(t, 0, 1); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  function basis(n0) { const n = unit(n0); const u = unit(cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])); return { u, v: cross(n, u), n }; }
+
+  /* ================= the model: every character is one point in 3D ================= */
+  // type 0 static (cone, stem, shell) | 1 leaf (static + flutter) | 2 peony petal
+  const A = {}; const KEYS = ["type", "fid", "x", "y", "z", "nx", "ny", "nz", "s", "th", "li", "lf", "ho", "rf", "sa", "ca", "ct", "st", "cr", "cg", "cb", "rn", "pid", "kind", "gw", "grp"];
+  KEYS.forEach((k) => (A[k] = []));
+  function push(o) { for (const k of KEYS) A[k].push(o[k] === undefined ? (k === "pid" ? -1 : 0) : o[k]); }
+
+  const OFFS = [0, 5, 12, 21];                                   // first petal id of each layer (5 + 7 + 9 + 11 = 32 petals)
+  const PAL = {
+    blush: [[255, 214, 228], [196, 78, 134]], deep: [[252, 136, 184], [132, 18, 78]], white: [[255, 250, 246], [214, 150, 186]],
+    coral: [[255, 178, 162], [186, 48, 78]], orchid: [[242, 186, 232], [138, 62, 142]],
+  };
+  const F = [];                                   // one entry per flower head
+  function addPeony(center, normal, R, palName, layers, stamen, bud) {
+    const fid = F.length, { u, v, n } = basis(normal);
+    F.push({ c: center, u, v, n, R, L: layers, bud, ph: rnd() * PI2, start: 1e9, dur: 5.8 });
+    const [light, shade] = PAL[palName], count = Math.round(3200 * R * R / 0.09 * DENS);
+    F[fid].pc = mixc(shade, light, 0.6);                           // the colour of a petal that falls from this head
+    for (let k = 0; k < count; k++) {
+      const s = Math.sqrt(rnd()), th = rnd() * PI2;
+      const li = Math.min(Math.floor(s * layers), layers - 1), vv = s * layers - li, petals = 5 + 2 * li;
+      const uraw = (th / PI2) * petals + 0.37 * li, uu = ((uraw % 1) + 1) % 1, gap = Math.abs(2 * uu - 1);
+      if (!(li < layers - 1 || s < 0.90 + 0.10 * Math.sin(Math.PI * uu))) continue;       // scalloped rim
+      const crease = sstep((gap - 0.70) / 0.30);                                              // the fold between two neighbouring petals
+      let col = mixc(shade, light, 0.20 + 0.82 * Math.pow(vv, 1.2) - 0.20 * (1 - s) - 0.14 * gap * gap + 0.025 * (rnd() - 0.5));   // centre deepest, outer petals palest
+      col = mixc(col, [255, 255, 255], (vv - 0.68) * 3.0 * (1 - gap));                       // lit petal rim
+      col = [col[0] * (1 - 0.50 * crease), col[1] * (1 - 0.50 * crease), col[2] * (1 - 0.46 * crease)];
+      if (s > 0.86) col = [col[0] * 0.4, col[1] * 0.38, col[2] * 0.42];                        // dark outline between heads
+      const pv = 0.82 + 0.36 * hash(fid * 977 + li * 31 + (Math.floor(uraw) % petals + petals) % petals);   // every petal a little lighter or darker
+      col = [col[0] * pv, col[1] * pv, col[2] * pv];
+      let kind = 0;
+      if (stamen && s < 0.09) { col = [255, 208, 70]; kind = 1; }
+      const ca = 1 - 0.95 * rnd(), alpha = Math.acos(ca);                                    // where this petal sits on the closed bud
+      push({
+        type: 2, fid, s, th, li, lf: li / (layers - 1), ct: Math.cos(th), st: Math.sin(th), sa: Math.sin(alpha), ca,
+        ho: 0.85 * Math.pow(1 - s * s, 0.8) + 0.10 * Math.sin(Math.PI * uu) * (0.4 + 0.6 * vv),
+        rf: li === layers - 1 ? 0.35 : li === layers - 2 ? 0.18 : 0,
+        gw: li === layers - 1 ? 0.42 : li === layers - 2 ? 0.32 : 0.15,
+        cr: col[0], cg: col[1], cb: col[2], rn: rnd(), kind,
+        pid: bud ? -1 : fid * 40 + OFFS[li] + ((Math.floor(uraw) % petals) + petals) % petals,
+      });
+    }
+    const NSP = Math.round(280 * DENS);
+    if (!bud) for (let k = 0; k < NSP; k++) {                    // seed pod and gold stamens, hidden until the petals are open or gone
+      const th = rnd() * PI2, stamen = k < NSP * 0.43;
+      const rho = stamen ? R * (0.12 + 0.16 * rnd()) : R * 0.09 * Math.sqrt(rnd()), h = stamen ? R * (0.10 + 0.10 * rnd()) : R * (0.12 + 0.10 * (1 - rho / (0.09 * R)));
+      const col = stamen ? [255 * (0.85 + 0.15 * rnd()), 205 * (0.85 + 0.15 * rnd()), 60] : mixc([98, 150, 66], [200, 96, 130], (h / R - 0.12) * 8);
+      push({ type: 2, fid, s: rho / R, th, li: 0, lf: 0, ct: Math.cos(th), st: Math.sin(th), sa: 0.5, ca: 0.8, ho: h / R, rf: 0, gw: 0, cr: col[0], cg: col[1], cb: col[2], rn: rnd(), kind: 3, pid: -1 });
+    }
+    return fid;
+  }
+  function addLeaf(center, normal, r, grp = 0) {
+    const { u, v, n } = basis(normal), count = Math.round(650 * DENS);
+    for (let k = 0; k < count; k++) {
+      const s = Math.sqrt(rnd()), th = rnd() * PI2;
+      if (!(s < 0.55 + 0.45 * Math.abs(Math.cos(1.5 * th)))) continue;
+      const h = 0.15 * r * (1 - s * s) + 0.25 * r * Math.abs(Math.sin(th)) * s, vein = Math.abs(Math.sin(1.5 * th)) < 0.12;
+      let col = mixc([22, 92, 50], [72, 168, 90], rnd() * 0.8 + 0.2 * s);
+      if (vein) col = mixc(col, [150, 210, 150], 0.4);
+      const cx = Math.cos(th), sx = Math.sin(th), nn = unit([n[0] + 0.5 * s * (cx * u[0] + sx * v[0]), n[1] + 0.5 * s * (cx * u[1] + sx * v[1]), n[2] + 0.5 * s * (cx * u[2] + sx * v[2])]);
+      push({ type: 1, grp, x: center[0] + s * r * cx * u[0] + s * r * sx * v[0] + h * n[0], y: center[1] + s * r * cx * u[1] + s * r * sx * v[1] + h * n[1], z: center[2] + s * r * cx * u[2] + s * r * sx * v[2] + h * n[2], nx: nn[0], ny: nn[1], nz: nn[2], cr: col[0], cg: col[1], cb: col[2], rn: rnd() });
+    }
+  }
+
+  /* ---- the two wrappings: group 1 = hand-tied, group 2 = paper ---- */
+  const tint = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+  function addStrip(p0, p1, w, n, col, grp) {
+    for (let k = 0; k < n; k++) {
+      const t = rnd(), o = (rnd() - 0.5) * w, c = tint(col, 0.85 + 0.3 * rnd());
+      push({ type: 1, grp, x: p0[0] + (p1[0] - p0[0]) * t + o, y: p0[1] + (p1[1] - p0[1]) * t, z: p0[2] + (p1[2] - p0[2]) * t, ny: 0.2, nz: 1, cr: c[0], cg: c[1], cb: c[2], rn: rnd() });
+    }
+  }
+  function addLoop(cx, cy, cz, rx, ry, col, grp, rot = 0) {
+    const cr = Math.cos(rot), sr = Math.sin(rot);
+    for (let k = 0, n = Math.round(420 * DENS * (rx / 0.17) ** 2); k < n; k++) {
+      const th = rnd() * PI2, q = 0.62 + 0.38 * Math.sqrt(rnd()), c = tint(col, 0.8 + 0.35 * rnd()), a = rx * q * Math.cos(th), b = ry * q * Math.sin(th);
+      push({ type: 1, grp, x: cx + a * cr - b * sr, y: cy + a * sr + b * cr, z: cz + 0.03 * Math.sin(th * 2), nz: 1, cr: c[0], cg: c[1], cb: c[2], rn: rnd() });
+    }
+  }
+  function addBow(cx, cy, cz, sz, col, grp) {
+    const deep = [col[0] * 0.85, col[1] * 0.45, col[2] * 0.62];                      // a darker knot so the bow reads against the ribbon
+    addLoop(cx - 0.18 * sz, cy + 0.07 * sz, cz, 0.18 * sz, 0.12 * sz, col, grp, -0.42);   // two loops, outer ends lifted
+    addLoop(cx + 0.18 * sz, cy + 0.07 * sz, cz, 0.18 * sz, 0.12 * sz, col, grp, 0.42);
+    addStrip([cx - 0.03 * sz, cy, cz], [cx - 0.12 * sz, cy - 0.36 * sz, cz + 0.02], 0.06 * sz, Math.round(190 * sz * DENS), col, grp);
+    addStrip([cx + 0.03 * sz, cy, cz], [cx + 0.13 * sz, cy - 0.32 * sz, cz + 0.02], 0.06 * sz, Math.round(170 * sz * DENS), col, grp);
+    for (let k = 0, nk = Math.round(190 * DENS); k < nk; k++) { const d = unit([gauss(), gauss(), Math.abs(gauss()) + 0.2]), c = tint(deep, 0.75 + 0.3 * rnd()); push({ type: 1, grp, x: cx + 0.065 * sz * d[0], y: cy + 0.065 * sz * d[1], z: cz + 0.065 * sz * d[2], nx: d[0], ny: d[1], nz: d[2], cr: c[0], cg: c[1], cb: c[2], rn: rnd() }); }
+  }
+  (function buildHandTied() {
+    const rA = (y) => 0.09 + 0.33 * (y + 1.32);                              // bundle radius at height y
+    for (let k = 0; k < 9; k++) {                                            // bare green stems, crossing toward the binding
+      const a = PI2 * k / 9 + 0.4 + gauss() * 0.1, b = a + 0.6;
+      const top = [0.42 * Math.cos(a), -0.3, 0.42 * Math.sin(a)], bot = [0.09 * Math.cos(b), -1.32, 0.09 * Math.sin(b)];
+      for (let q = 0, nq = Math.round(380 * DENS); q < nq; q++) {
+        const t = rnd(), th = rnd() * PI2, y = top[1] + (bot[1] - top[1]) * t;
+        let col = Math.sin(y * 50 + k) > 0 ? [110, 205, 110] : [44, 150, 72]; if (y < -1.29) col = [222, 236, 196];
+        push({ type: 0, grp: 1, x: top[0] + (bot[0] - top[0]) * t + 0.05 * Math.cos(th), y, z: top[2] + (bot[2] - top[2]) * t + 0.05 * Math.sin(th), nx: Math.cos(th), nz: Math.sin(th), cr: col[0], cg: col[1], cb: col[2], rn: rnd() });
+      }
+    }
+    const R = rA(-0.78) + 0.07;                                              // satin ribbon around the binding
+    for (let k = 0, nr = Math.round(900 * DENS); k < nr; k++) {
+      const th = rnd() * PI2, c = Math.sin(th * 9) > 0.2 ? [255, 170, 198] : [232, 112, 156];
+      push({ type: 0, grp: 1, x: R * Math.cos(th), y: -0.78 + (rnd() - 0.5) * 0.13, z: R * Math.sin(th), nx: Math.cos(th), nz: Math.sin(th), cr: c[0], cg: c[1], cb: c[2], rn: rnd() });
+    }
+    addBow(0, -0.78, R + 0.02, 1.5, [255, 208, 224], 1);
+    for (const a of [0.9, 2.6, 4.4, 5.6]) addLeaf([0.34 * Math.cos(a), -0.58, 0.34 * Math.sin(a)], [Math.cos(a), -0.2, Math.sin(a)], 0.2, 1);
+  })();
+  (function buildStatic() {
+    for (let k = 0, ns = Math.round(2600 * DENS); k < ns; k++) {                      // dark foliage behind the heads
+      const d = unit([gauss(), Math.abs(gauss()) * 0.9, gauss()]);
+      if (Math.acos(clamp(d[1], -1, 1)) > 1.45) continue;
+      const col = mixc([10, 58, 34], [32, 104, 56], rnd());
+      push({ type: 0, x: d[0] * 0.7, y: -0.1 + d[1] * 0.62, z: d[2] * 0.7, nx: d[0], ny: d[1], nz: d[2], cr: col[0], cg: col[1], cb: col[2], rn: rnd() });
+    }
+  })();
+  (function arrange() {
+    const centre = [0, -0.1, 0], names = ["blush", "deep", "white", "coral", "orchid", "blush", "white", "deep", "coral", "blush"];
+    const rings = [[0, 1, 0.46], [40, 4, 0.42], [72, 6, 0.38], [98, 5, 0.28]];
+    let i = 0;
+    for (const [pd, count, r] of rings) {
+      const phi = pd * Math.PI / 180;
+      for (let j = 0; j < count; j++) {
+        const th = PI2 * j / count + pd * 0.07 + gauss() * 0.08, d = [Math.sin(phi) * Math.cos(th), Math.cos(phi), Math.sin(phi) * Math.sin(th)], rad = 0.95 + 0.15 * gauss();
+        const nm = names[i % names.length];
+        addPeony([centre[0] + rad * d[0], centre[1] + rad * d[1] * 0.85, centre[2] + rad * d[2]], d, r * (0.91 + 0.12 * rnd()), nm, 4, (nm === "white" || nm === "blush") && i % 3 === 0, false);
+        i++;
+      }
+    }
+    for (let k = 0; k < 5; k++) {                         // tight buds that stay closed
+      const a = PI2 * k / 5 + 0.5, d = [Math.sin(0.78) * Math.cos(a), Math.cos(0.78), Math.sin(0.78) * Math.sin(a)];
+      addPeony([1.12 * d[0], -0.1 + 1.12 * d[1] * 0.85, 1.12 * d[2]], d, 0.2, "deep", 2, false, true);
+    }
+    for (let k = 0; k < 4; k++) {                          // leaves that break the round outline
+      const a = PI2 * k / 4 + 0.9, phi = k % 2 ? 1.35 : 2.0, d = [Math.sin(phi) * Math.cos(a), Math.cos(phi), Math.sin(phi) * Math.sin(a)];
+      addLeaf([1.2 * d[0], -0.1 + 1.2 * d[1] * 0.85, 1.2 * d[2]], d, 0.2);
+    }
+    for (let k = 0; k < 9; k++) {
+      const a = PI2 * k / 9 + 0.2, phi = k % 3 ? 1.85 : 1.2, d = [Math.sin(phi) * Math.cos(a), Math.cos(phi), Math.sin(phi) * Math.sin(a)];
+      addLeaf([1.02 * d[0], -0.1 + 1.02 * d[1] * 0.85, 1.02 * d[2]], d, 0.24);
+    }
+  })();
+
+  const N = A.type.length, nF = F.length;
+  const T = Uint8Array.from(A.type), FID = Uint8Array.from(A.fid), LI = Uint8Array.from(A.li), KIND = Uint8Array.from(A.kind);
+  const PID = Int16Array.from(A.pid);
+  const f32 = (k) => Float32Array.from(A[k]);
+  const BX = f32("x"), BY = f32("y"), BZ = f32("z"), NX = f32("nx"), NY = f32("ny"), NZ = f32("nz"), S = f32("s"), TH = f32("th"), LF = f32("lf"),
+    HO = f32("ho"), RF = f32("rf"), SA = f32("sa"), CA = f32("ca"), CT = f32("ct"), ST = f32("st"), CR = f32("cr"), CG = f32("cg"), CB = f32("cb"), RN = f32("rn"), GW = f32("gw");
+  const heads = F.map((f, i) => i).filter((i) => !F[i].bud);
+  const order = heads.slice().sort(() => rnd() - 0.5);       // the order the heads open in
+  const FALL = new Float32Array(nF * 40).fill(-1);
+  let bloomEnd = 0;
+  const DT = new Float32Array(nF * 40).fill(-1), DGR = new Uint8Array(nF * 40), LST = new Float32Array(nF * 40).fill(-1e9);   // per petal: seconds since it let go, regrows?, when it last landed
+  const DROP = new Float32Array(nF * 40).fill(1e9);                 // when, within a head's cycle, each petal lets go
+  function plan(fi) {
+    const f = F[fi]; f.hold = EVERBLOOM ? 1e6 : 30 + rnd() * 90; f.wilt = 16 + rnd() * 8; f.bare = 5 + rnd() * 3; f.rest = 8 + rnd() * 10; f.born = -1e9;   // long open hold, spread out so only a few heads fade at once
+    const w0 = f.dur + f.hold, ranks = [];
+    for (let li = f.L - 1; li >= 0; li--) { const idx = Array.from({ length: 5 + 2 * li }, (_, j) => j).sort(() => rnd() - 0.5); for (const j of idx) ranks.push(OFFS[li] + j); }   // outer petals first
+    ranks.forEach((p, r) => { DROP[fi * 40 + p] = w0 + f.wilt * 0.7 * (r / (ranks.length - 1)) + rnd() * 0.8; });
+  }
+  const EVERBLOOM = true;                                           // true: heads stay open for good (single petals still drift down and regrow); false: the full fade-and-rebud life cycle
+  const cycLen = (f) => f.dur + f.hold + f.wilt + f.bare + f.rest;
+  function schedule(t0) { bloomEnd = 0; order.forEach((fi, k) => { F[fi].start = t0 + 0.5 + k * 0.3 + rnd() * 0.25; F[fi].ord = k; plan(fi); bloomEnd = Math.max(bloomEnd, F[fi].start + F[fi].dur); }); }
+  schedule(0);
+  const LEAN = new Float32Array(nF);
+  heads.forEach((k, j) => { LEAN[k] = j % 3 === 0 ? 0.35 : 0; });      // every third head leans toward the viewer
+
+  /* ================= per-frame state ================= */
+  const angAt = (t, still) => (still ? 0.45 : 0.45 + 0.30 * Math.sin(t * 0.28));
+  const DIP = new Float32Array(nF);                                 // how much each head dips under a visitor
+  let LANDK = -1, LANDW = 0;                                       // the head a butterfly is standing on, and how much it dips
+  const LX = new Float32Array(nF), LY = new Float32Array(nF), LZ = new Float32Array(nF);       // eased lean toward the pointer
+  const TAP = new Float32Array(nF).fill(-10);                       // when each head was last tapped
+  const PB = new Float32Array(nF).fill(1);                          // previous bloom amount, to catch the moment a head starts opening
+  const FL = new Float32Array(nF).fill(0.02);                       // petal flutter amount per head
+  const FB = new Float32Array(nF), OA = new Float32Array(nF * 4), SW = new Float32Array(nF), FV = new Float32Array(nF * 9);
+  const FT = new Float32Array(nF).fill(-1), FW = new Float32Array(nF), FG = new Float32Array(nF).fill(1), FPH = new Uint8Array(nF);
+  function flowers(t, still) {
+    const ang = angAt(t, still);
+    for (let k = 0; k < nF; k++) {
+      const f = F[k];
+      let b, tc = -1, ww = 0, g = 1, ph = 0, sb0 = 0.85;                // cycle time, fade amount, bud fade-in, phase (0 opening, 1 open, 2 fading, 3 resting bud)
+      if (f.bud) b = 0.04;
+      else if (still) { b = 1; ph = 1; }
+      else {
+        tc = t - f.start;
+        if (tc < 0) { b = 0; tc = -1; }
+        else {
+          const w0 = f.dur + f.hold, w2 = w0 + f.wilt + f.bare;
+          tc %= w2 + f.rest;
+          if (tc >= w2) {                                                    // a new bud swells where the old head was
+            b = 0; g = sstep((tc - w2) / 1.5); sb0 = 0.78 + 0.07 * sstep((tc - w2) / f.rest); ph = 3; tc = -1;
+          } else {
+            b = tc < f.dur ? sstep(tc / f.dur) : 1;
+            ww = sstep((tc - w0) / (f.wilt * 0.85));
+            if (b > 0.98 && ww < 0.05) b = 1 - 0.05 * (0.5 + 0.5 * Math.sin(t * 0.55 + f.ph));     // an open head slowly breathes
+            ph = tc < f.dur * 0.55 ? 0 : tc < w0 ? 1 : 2;
+          }
+        }
+        g *= sstep((t - f.born) / 1.2);
+      }
+      FT[k] = tc; FW[k] = ww; FG[k] = g; FPH[k] = ph;
+      FB[k] = b; SW[k] = sb0 + 0.3 * Math.min(1, b * 2);
+      if (!still && !f.bud) { if (PB[k] < 0.02 && b >= 0.02) sfx.open(k); PB[k] = b; }
+      for (let li = 0; li < f.L; li++) { const o = (f.L - 1 - li) / (f.L - 1), x = clamp((b - o * 0.5) / 0.5, 0, 1); OA[k * 4 + li] = x * x * (3 - 2 * x); }
+      const w = still ? 0 : 0.04 + 0.03 * GA, n = unit([f.n[0] + GX * 0.14 + w * (Math.sin(t * 0.5 + f.ph) * f.u[0] + Math.cos(t * 0.4 + f.ph) * f.v[0]), f.n[1] + w * (Math.sin(t * 0.5 + f.ph) * f.u[1] + Math.cos(t * 0.4 + f.ph) * f.v[1]), f.n[2] + w * (Math.sin(t * 0.5 + f.ph) * f.u[2] + Math.cos(t * 0.4 + f.ph) * f.v[2])]);
+      const ln = LEAN[k], dip = DIP[k];
+      let tx = 0, ty = 0, tz = 0;
+      if (!still && !f.bud && ptr.s > 0.01 && b > 0.5) {                     // an open head turns a little toward the pointer
+        const tl = 0.14 + 0.04 * Math.sin(t * 0.5), ca_ = Math.cos(ang), sa_ = Math.sin(ang);
+        const rx = f.c[0] * ca_ + f.c[2] * sa_, rz = -f.c[0] * sa_ + f.c[2] * ca_, ry = f.c[1] * Math.cos(tl) - rz * Math.sin(tl);
+        const dx = ptr.x / cw - (COLS / 2 + rx * SC), dy = (ptr.y / ch - PAD - (ROWS / 2 - (ry + 0.08) * SC * 0.5)) * 2, d = Math.hypot(dx, dy) || 1;
+        const amp = 0.36 * clamp(1 - d / (18 * GS), 0, 1) * sstep(d / (6 * GS)) * ptr.s * (1 - ww) * clamp((b - 0.5) * 2, 0, 1) * clamp((FZ[k] - 0.1) / 0.5, 0, 1);
+        tx = ca_ * (dx / d) * amp; tz = sa_ * (dx / d) * amp; ty = -(dy / d) * amp;
+      }
+      LX[k] += (tx - LX[k]) * 0.12; LY[k] += (ty - LY[k]) * 0.12; LZ[k] += (tz - LZ[k]) * 0.12;
+      const m = unit([n[0] - ln * Math.sin(ang) + LX[k], n[1] - 0.14 * dip + LY[k], n[2] + ln * Math.cos(ang) + LZ[k]]);
+      FL[k] = 0.02 + 0.07 * dip + 0.06 * GA;
+      FV.set([f.u[0], f.u[1], f.u[2], f.v[0], f.v[1], f.v[2], m[0], m[1], m[2]], k * 9);
+    }
+  }
+
+  /* ---- a petal that lets go falls, lands on the ground, lies there a while, then fades ---- */
+  const GRND = -1.42, LIT = [], LITMAX = 110, FD = [0, 0, 0];
+  function fallD(o, dtf, pid) {                                      // how far a loose petal has drifted after dtf seconds
+    const nn = o + 6;
+    FD[0] = FV[nn] * 0.08 * dtf + Math.sin(dtf * 2.4 + pid) * 0.06 * dtf;
+    FD[1] = FV[nn + 1] * 0.08 * dtf - (0.18 * dtf + 0.10 * dtf * dtf);
+    FD[2] = FV[nn + 2] * 0.08 * dtf + Math.cos(dtf * 2 + pid) * 0.05 * dtf;
+  }
+  function spawnLitter(x, z, col, t) {
+    const k = 0.85 + 0.25 * Math.random();
+    const p = { x, z, col: [col[0] * k, col[1] * k, col[2] * k], t0: t, life: 20 + Math.random() * 10, len: 2 + ((Math.random() * 2) | 0), ch: "-~="[(Math.random() * 3) | 0] };
+    if (LIT.length >= LITMAX) LIT.shift();
+    LIT.push(p); sfx.land(t);
+  }
+  const layerOf = (p) => (p < 5 ? 0 : p < 12 ? 1 : p < 21 ? 2 : 3);
+  function petals(t) {
+    for (let q = 0; q < heads.length; q++) {
+      const fi = heads[q], f = F[fi], ft = FT[fi], o = fi * 9;
+      for (let p = 0; p < 32; p++) {
+        const pid = fi * 40 + p;
+        let dtf = -1, grow = 0;
+        if (ft >= 0 && ft >= DROP[pid]) dtf = ft - DROP[pid];             // a fading head: this petal's turn to go
+        else if (FALL[pid] >= 0) { dtf = t - FALL[pid]; grow = 1; }       // a single petal let go and grows back
+        DT[pid] = dtf; DGR[pid] = grow;
+        if (dtf < 0 || dtf >= 6 || Math.abs(LST[pid] - (t - dtf)) < 0.1) continue;
+        const li = layerOf(p), np = 5 + 2 * li, th = ((p - OFFS[li] + 0.5 - 0.37 * li) / np) * PI2, rho = ((li + 0.5) / f.L) * f.R * 0.9, h = f.R * 0.25;
+        const lx = rho * Math.cos(th), ly = rho * Math.sin(th);
+        const ay = f.c[1] + lx * FV[o + 1] + ly * FV[o + 4] + h * FV[o + 7];
+        fallD(o, dtf, pid);
+        if (ay + FD[1] <= GRND) {                                          // it has reached the ground
+          LST[pid] = t - dtf;
+          const ax = f.c[0] + lx * FV[o] + ly * FV[o + 3] + h * FV[o + 6], az = f.c[2] + lx * FV[o + 2] + ly * FV[o + 5] + h * FV[o + 8], w = FW[fi] * 0.65;
+          spawnLitter(ax + FD[0], az + FD[2], [f.pc[0] + (178 - f.pc[0]) * w, f.pc[1] + (128 - f.pc[1]) * w, f.pc[2] + (96 - f.pc[2]) * w], t);
+        }
+      }
+    }
+  }
+  const FLOOR = Array.from({ length: 150 }, (_, i) => { const a = hash(i * 7 + 1) * PI2, r = Math.sqrt(hash(i * 7 + 2)); return [Math.cos(a) * r * 1.75, Math.sin(a) * r * 1.75, hash(i * 7 + 3), r]; });
+
+  const FS = new Uint8Array(nF), FZ = new Float32Array(nF);                                      // 1 = head faces away from the camera
+  let STRIDE = 1;                                                    // raised automatically on slow devices
+  let ZB = new Float32Array(NC), OWN = new Int32Array(NC), EB = new Float32Array(NC), VB = new Float32Array(NC);
+  let CODE = new Uint8Array(NC), CRR = new Uint8Array(NC), CGG = new Uint8Array(NC), CBB = new Uint8Array(NC), GLINT = new Uint8Array(NC);
+  let cam = { ca: 1, sa: 0, cb: 1, sb: 0 };
+
+  function project(t, still) {
+    ZB.fill(-1e9); OWN.fill(-1);
+    const ang = angAt(t, still), tl = 0.14 + (still ? 0 : 0.04 * Math.sin(t * 0.5));
+    const ca = Math.cos(ang), sa = Math.sin(ang), cb = Math.cos(tl), sb = Math.sin(tl);
+    cam = { ca, sa, cb, sb };
+    for (let k = 0; k < nF; k++) { const o = k * 9 + 6, rz0 = -FV[o] * sa + FV[o + 2] * ca; FZ[k] = FV[o + 1] * sb + rz0 * cb; FS[k] = FZ[k] < -0.5 ? 1 : 0; }
+    const sw = still ? 0 : 1;
+    for (let i = 0; i < N; i += STRIDE) {
+      let x, y, z, e = 1, vis = 1;
+      if (T[i] === 2) {
+        const fi = FID[i], f = F[fi], li = LI[i], pid = PID[i];
+        e = OA[fi * 4 + li];
+        if (FS[fi] || (li < f.L - 1 && OA[fi * 4 + f.L - 1] < 0.2)) continue;   // hidden: facing away, or inside a closed bud
+        if (KIND[i] === 3) { if (FB[fi] < 0.5) continue; e = 1; }       // seed pod and stamens show once the petals are open or gone
+        let dx = 0, dy = 0, dz = 0;
+        if (pid >= 0) {
+          const dtf = DT[pid];
+          if (dtf >= 0) {
+            const landed = Math.abs(LST[pid] - (t - dtf)) < 0.1;               // once it has landed it is a flat petal on the ground instead
+            if (dtf < 5.5 && !landed) { fallD(fi * 9, dtf, pid); dx = FD[0]; dy = FD[1]; dz = FD[2]; vis = dtf < 4.8 ? 1 : 1 - (dtf - 4.8) / 0.7; }
+            else if (!DGR[pid]) continue;
+            else if (dtf < 6.5) continue;
+            else if (dtf < 9) e *= sstep((dtf - 6.5) / 2.5);
+            else FALL[pid] = -1;
+          }
+        }
+        vis *= FG[fi];
+        if (KIND[i] === 1 && e < 0.8) continue;                    // gold centre stays hidden until the head opens
+        const R = f.R, rc = R * (0.60 + 0.16 * LF[i]) * SW[fi];
+        const rhoC = rc * SA[i], hC = rc * CA[i] + R * 0.16;
+        const fw = FW[fi], rhoO = S[i] * R * (1 + 0.1 * fw), hO = (R * HO[i] * (1 - RF[i] * e * (1 + 1.5 * fw)) + FL[fi] * R * e * sw * Math.sin(TH[i] * 5 + t * 1.3 + f.ph + li)) * (1 - 0.35 * fw);
+        const rho = rhoC + (rhoO - rhoC) * e, h = hC + (hO - hC) * e, lx = rho * CT[i], ly = rho * ST[i], o = fi * 9;
+        x = f.c[0] + lx * FV[o] + ly * FV[o + 3] + h * FV[o + 6] + dx;
+        y = f.c[1] + lx * FV[o + 1] + ly * FV[o + 4] + h * FV[o + 7] + dy;
+        z = f.c[2] + lx * FV[o + 2] + ly * FV[o + 5] + h * FV[o + 8] + dz;
+      } else { x = BX[i]; y = BY[i]; z = BZ[i]; if (T[i] === 1) y += sw * (0.015 * Math.sin(t * 2 + BX[i] * 5 + BY[i] * 3) + 0.03 * GA * Math.sin(t * 7 + BX[i] * 9 + BY[i] * 4)); }
+      const hh = clamp((y + 1.35) / 2.5, 0, 1);                    // the whole bouquet sways, more toward the top
+      x += sw * Math.sin(t * 0.8 + hh * 1.4) * 0.05 * hh * hh + GX * 0.11 * hh * hh; z += sw * Math.cos(t * 0.6) * 0.03 * hh * hh;
+      const rx = x * ca + z * sa, rz = -x * sa + z * ca, ry = y * cb - rz * sb, rz2 = y * sb + rz * cb;
+      const col = (COLS / 2 + rx * SC) | 0, row = (ROWS / 2 - (ry + 0.08) * SC * 0.5) | 0;
+      if (col < 0 || col >= COLS || row < 0 || row >= ROWS) continue;
+      const idx = row * COLS + col;
+      if (rz2 > ZB[idx]) { ZB[idx] = rz2; OWN[idx] = i; EB[idx] = e; VB[idx] = vis; }
+    }
+  }
+
+  const GUARD = [172, 154, 112];
+  function colourise(t) {
+    const { ca, sa, cb, sb } = cam;
+    let lx = -0.35 + 0.25 * Math.sin(t * 0.25), ly = 0.55, lz = 0.75; const ll = Math.hypot(lx, ly, lz); lx /= ll; ly /= ll; lz /= ll;
+    const gb = Math.floor(t * 5);
+    const SWP = 22, sp = t > bloomEnd + 2 ? (t - bloomEnd - 2) % SWP : 99, swOn = sp < 7, swC = -0.2 + 1.7 * sstep(sp / 7);      // a band of moonlight crosses the bouquet from the moon's side every so often
+    for (let idx = 0; idx < NC; idx++) {
+      const i = OWN[idx]; if (i < 0) { CODE[idx] = 0; continue; }
+      let nx, ny, nz; const e = EB[idx];
+      if (T[i] === 2) {
+        const fi = FID[i], o = fi * 9, s = S[i], ox = 0.9 * s * CT[i], oy = 0.9 * s * ST[i], cx = SA[i] * CT[i], cy = SA[i] * ST[i];
+        const a = cx + (ox - cx) * e, b = cy + (oy - cy) * e, c = CA[i] + (1 - CA[i]) * e;
+        nx = a * FV[o] + b * FV[o + 3] + c * FV[o + 6]; ny = a * FV[o + 1] + b * FV[o + 4] + c * FV[o + 7]; nz = a * FV[o + 2] + b * FV[o + 5] + c * FV[o + 8];
+      } else { nx = NX[i]; ny = NY[i]; nz = NZ[i]; }
+      const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      const rnx = nx * ca + nz * sa, rnz0 = -nx * sa + nz * ca, rny = ny * cb - rnz0 * sb, rnz = ny * sb + rnz0 * cb;
+      const dot = rnx * lx + rny * ly + rnz * lz;
+      const shade = rnz >= 0 ? 0.42 + 0.58 * clamp(dot, 0, 1) : 0.22 + 0.25 * Math.abs(dot);
+      let r = CR[i], g = CG[i], bl = CB[i];
+      if (T[i] === 2) {
+        const w = GW[i] * (1 - e); r += (GUARD[0] - r) * w; g += (GUARD[1] - g) * w; bl += (GUARD[2] - bl) * w;
+        const fw = KIND[i] === 3 ? 0 : FW[FID[i]] * 0.65;                  // a fading petal turns papery tan
+        if (fw > 0) { r += (178 - r) * fw; g += (128 - g) * fw; bl += (96 - bl) * fw; }
+      }
+      const hx = lx, hy = ly, hz = lz + 1, hl = Math.hypot(hx, hy, hz), spec = T[i] === 2 && KIND[i] !== 3 ? Math.pow(clamp((rnx * hx + rny * hy + rnz * hz) / hl, 0, 1), 20) : 0;
+      if (spec > 0.02) { const sp = spec * 0.55; r += (255 - r) * sp; g += (240 - g) * sp; bl += (240 - bl) * sp; }       // a soft sheen where a petal faces the light
+      let bnd = 0;
+      if (swOn) { const u = 1 - (idx % COLS) / COLS + 0.3 * (((idx / COLS) | 0) / ROWS), d = Math.abs(u - swC) / 0.13; if (d < 1) { bnd = (1 - d * d) ** 2; r += (255 - r) * bnd * 0.4; g += (240 - g) * bnd * 0.36; bl += (214 - bl) * bnd * 0.28; } }
+      const Y = (0.30 * r + 0.59 * g + 0.11 * bl) / 255, lum = clamp(0.05 + 0.98 * Y * (0.40 + 0.62 * shade) + (RN[i] - 0.5) * 0.03 + bnd * 0.18, 0, 0.999);
+      let k = 0.52 + 0.74 * shade;
+      const me = T[i] === 2 ? FID[i] : 99, cx0 = idx % COLS, z0 = ZB[idx];
+      let occ = 0;                                                  // a nearer petal or head beside this cell casts a shadow on it, which inks the edges between petals and between flowers
+      const key = T[i] === 2 ? (PID[i] >= 0 ? PID[i] : 1000 + FID[i]) : 5000;
+      for (let q = 0; q < 4; q++) {
+        if ((q === 0 && cx0 === 0) || (q === 1 && cx0 === COLS - 1) || (q === 2 && idx < COLS) || (q === 3 && idx >= NC - COLS)) continue;
+        const n = idx + (q === 0 ? -1 : q === 1 ? 1 : q === 2 ? -COLS : COLS), j = OWN[n]; if (j < 0) continue;
+        const kj = T[j] === 2 ? (PID[j] >= 0 ? PID[j] : 1000 + FID[j]) : 5000; if (kj === key) continue;
+        const sameHead = T[j] === 2 && T[i] === 2 && FID[j] === FID[i], dz = ZB[n] - z0;
+        if (sameHead ? dz > CRZ : dz > 0.04 && (T[j] === 2 ? FID[j] : 99) !== me) occ += sameHead ? 0.55 : 1;
+      }
+      if (occ) k *= Math.max(0.5, 1 - 0.2 * occ);
+      k *= 0.8 + 0.2 * clamp((z0 + 1.2) / 2.4, 0, 1);
+      CODE[idx] = RLUT[(lum * 255) | 0];
+      const vb = VB[idx];
+      if (T[i] === 2 && k < 1) { const w = 1 - k; r = r * k + 84 * w; g = g * k + 22 * w; bl = bl * k + 76 * w; k = 1; }   // petals in shade fall toward deep plum, not grey
+      const kv = k * vb * GAINK * 1.07; CRR[idx] = clamp(r * kv, 0, 255); CGG[idx] = clamp(g * kv, 0, 255); CBB[idx] = clamp(bl * kv, 0, 255);
+      GLINT[idx] = ((((Math.imul(i, 2654435761) + Math.imul(gb, 40503)) >>> 0) % (bnd > 0.3 ? 70 : 450)) === 0 && VB[idx] > 0.9) ? 1 : 0;
+    }
+  }
+
+  /* ================= canvas ================= */
+  const cv = document.getElementById("art"), ctx = cv.getContext("2d");
+  let W = 0, H = 0, cw = 0, ch = 0, bgStars = [];
+  let CX = new Float32Array(NC), CY = new Float32Array(NC); const CHS = [], COLSTR = [];
+  for (let q = 0; q < 4096; q++) COLSTR.push(`rgb(${((q >> 8) & 15) * 17},${((q >> 4) & 15) * 17},${(q & 15) * 17})`);
+  for (let c = 32; c < 127; c++) CHS[c] = String.fromCharCode(c);
+  const makeStars = (n) => Array.from({ length: n }, (_, k) => ({ idx: ((hash(k * 5 + 1) * ROWS) | 0) * COLS + ((hash(k * 5 + 2) * COLS) | 0), f: 0.8 + hash(k * 5 + 3) * 2.4, p: hash(k * 5 + 4) * 6.28, ch: ".+*"[(hash(k * 5 + 5) * 3) | 0], col: [[255, 255, 255], [255, 214, 226], [255, 232, 170]][k % 3] }));
+  let gridStars = makeStars(70);
+  function setGrid(P) {                                             // many small characters; phones get a slightly larger share of the width
+    NARROW = P.w < 520; GS = P.g * P.k;
+    COLS = P.cols; ROWS = P.rows; PAD = P.pad; NC = COLS * ROWS; SCALE = 33 * GS;
+    ZB = new Float32Array(NC); OWN = new Int32Array(NC); EB = new Float32Array(NC); VB = new Float32Array(NC);
+    CODE = new Uint8Array(NC); CRR = new Uint8Array(NC); CGG = new Uint8Array(NC); CBB = new Uint8Array(NC); GLINT = new Uint8Array(NC);
+    CX = new Float32Array(NC); CY = new Float32Array(NC);
+    gridStars = makeStars(Math.round((NARROW ? 48 : 70) * Math.max(1, Math.sqrt((COLS * ROWS) / 5200))));
+    STRIDE = Math.max(STRIDE, Math.max(1, Math.round((SCALEB * SCALEB) / (SCALE * SCALE))));   // a coarser grid needs fewer points
+    const d = document.getElementById("dims"); if (d) d.textContent = `${COLS} \u00d7 ${ROWS}`;
+  }
+  let sizeKey = "", dprCap = 3;                                      // 3x phone screens get a 3x canvas; the fallback drops to 2x before it coarsens the grid
+  function size() {
+    const P = fitPlan(), w = P.w, dpr = Math.min(devicePixelRatio || 1, w < 520 ? dprCap : 2), key = `${w}|${P.cols}|${P.rows}|${dpr}`; if (key === sizeKey) return; sizeKey = key;
+    stageEl.classList.toggle("land", P.land);
+    const st = stageEl.style, full = phoneMQ.matches && w >= pageEl.clientWidth - 1;                    // phones: edge to edge when it fits, a centred card when the screen is very short
+    if (full) { st.width = ""; st.marginInline = ""; st.borderRadius = ""; st.borderInlineWidth = ""; }
+    else { st.width = w + 2 + "px"; if (phoneMQ.matches) { st.marginInline = "auto"; st.borderRadius = "14px"; st.borderInlineWidth = "1px"; } }
+    if (P.cols !== COLS || P.rows !== ROWS || P.pad !== PAD || (w < 520) !== NARROW || P.g * P.k !== GS) setGrid(P);
+    W = cv.parentElement.clientWidth || w; cw = W / COLS; ch = cw * 2; PADB = P.padb; H = ch * (ROWS + PAD * 2 + PADB);
+    stageEl.style.setProperty("--band", PADB * ch + PAD * ch * 0.5 + "px");
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    KS = (NARROW ? 6.1 : 10) / cw;
+    const fine = clamp((9 - cw) / 4, 0, 1);                           // the smaller the characters, the more of them should be dense ones, and the brighter, so petals still read as solid
+    GAINK = 1 + 0.16 * fine; for (let q = 0; q < 256; q++) RLUT[q] = RAMP.charCodeAt(Math.min(RAMP.length - 1, Math.floor(Math.pow(q / 255, 1 - 0.3 * fine) * RAMP.length)));
+    const mono = getComputedStyle(document.documentElement).getPropertyValue("--font-mono");
+    FONT1 = `700 ${cw / (0.6 - 0.03 * fine)}px ${mono}`; FONTK = `700 ${(cw * KS) / 0.6}px ${mono}`; ctx.font = FONT1;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (let i = 0; i < NC; i++) { CX[i] = ((i % COLS) + 0.5) * cw; CY[i] = (((i / COLS) | 0) + PAD + 0.5) * ch; }
+    bgStars = Array.from({ length: 70 }, (_, i) => ({ x: hash(i * 3 + 1), y: hash(i * 3 + 2), f: 0.6 + hash(i * 3 + 3) * 2.2, p: hash(i + 99) * 6.28, a: 0.25 + hash(i + 7) * 0.5, s: hash(i + 31) > 0.85 ? 2 : 1, col: ["#ffffff", "#ffd9e4", "#ffe9b8", "#d7ccff"][i % 4] }));
+    cv.style.touchAction = document.documentElement.scrollHeight <= innerHeight + 2 ? "none" : "pan-y";   // when everything fits there is nothing to scroll, so a drag can play with the letters
+    if (reduce) frame(40, 0.016, true);
+  }
+
+  function drawFloor(t) {                                          // a faint scatter of dots where the petals will land
+    const { ca, sa, cb, sb } = cam, fade = clamp((t - 1) / 2, 0, 1);
+    ctx.fillStyle = "rgb(110,84,128)";
+    for (const [x, z, q, r] of FLOOR) {
+      const rx = x * ca + z * sa, rz = -x * sa + z * ca, ry = GRND * cb - rz * sb;
+      const cc = Math.floor(COLS / 2 + rx * SC), rr = Math.floor(ROWS / 2 - (ry + 0.08) * SC * 0.5);
+      if (cc < 0 || cc >= COLS || rr < 0 || rr >= ROWS + PAD) continue;
+      if (rr < ROWS && CODE[rr * COLS + cc] !== 0) continue;
+      ctx.globalAlpha = (0.14 + 0.34 * q) * (1 - r * r * 0.8) * fade;
+      ctx.fillText(".", (cc + 0.5) * cw, (rr + PAD + 0.5) * ch);
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawLitter(t) {
+    const { ca, sa, cb, sb } = cam;
+    for (const p of LIT) {
+      const age = t - p.t0; if (age < 0 || age > p.life) continue;
+      const rx = p.x * ca + p.z * sa, rz = -p.x * sa + p.z * ca, ry = GRND * cb - rz * sb, rz2 = GRND * sb + rz * cb;
+      const cc = Math.floor(COLS / 2 + rx * SC), rr = Math.floor(ROWS / 2 - (ry + 0.08) * SC * 0.5);
+      if (cc < 0 || cc >= COLS || rr < 0 || rr >= ROWS + PAD) continue;
+      if (rr < ROWS && rz2 < ZB[rr * COLS + cc] - 0.05) continue;       // hidden behind the bouquet
+      ctx.globalAlpha = Math.min(age / 0.3, 1) * Math.min(1, (p.life - age) / 6);
+      ctx.fillStyle = `rgb(${p.col[0] | 0},${p.col[1] | 0},${p.col[2] | 0})`;
+      const half = (p.len - 1) / 2;
+      for (let q = 0; q < p.len; q++) ctx.fillText(p.ch, (cc + (q - half) * KS + 0.5) * cw, (rr + PAD + 0.5) * ch);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawMoon(t) {                                            // a small moon in the top corner, drawn in characters
+    const R = Math.max(4, Math.min(COLS, ROWS * 1.92) * 0.058), mx = COLS * 0.86, my = ROWS * 0.12, fade = clamp((t - 0.5) / 2.5, 0, 1), breathe = 0.94 + 0.06 * Math.sin(t * 0.7);
+    for (let r = Math.floor(my - R / 2 - 1); r <= Math.ceil(my + R / 2 + 1); r++) for (let c = Math.floor(mx - R - 1); c <= Math.ceil(mx + R + 1); c++) {
+      const dx = (c + 0.5 - mx) / R, dy = ((r + 0.5 - my) * 2) / R, d = Math.hypot(dx, dy); if (d > 1 || r < 0) continue;
+      const crater = hash(r * 131 + c * 17) < 0.1 && d < 0.8;
+      const lum = clamp(0.8 - 0.18 * dx - 0.16 * dy - 0.3 * d * d * d, 0.35, 1), k = (0.72 + 0.28 * lum) * breathe;
+      ctx.globalAlpha = fade * (d > 0.88 ? 0.6 : 1); ctx.fillStyle = `rgb(${255 * k | 0},${236 * k | 0},${200 * k | 0})`;
+      ctx.fillText(crater ? ":" : d > 0.88 ? "*" : lum > 0.74 ? "@" : lum > 0.58 ? "%" : "#", (c + 0.5) * cw, (r + PAD + 0.5) * ch);
+    }
+    ctx.globalAlpha = 1;
+  }
+  const FF = Array.from({ length: 34 }, (_, i) => ({ x: (hash(i * 11 + 1) - 0.5) * 4.2, y: hash(i * 11 + 2) * 3.2, z: (hash(i * 11 + 3) - 0.5) * 3, v: 0.05 + hash(i * 11 + 4) * 0.07, f: 0.5 + hash(i * 11 + 5) * 0.9, p: hash(i * 11 + 6) * 6.28, w: 0.1 + hash(i * 11 + 7) * 0.12, col: hash(i * 11 + 8) < 0.75 ? [196, 255, 120] : [255, 214, 110] }));
+  function drawFireflies(t) {                                       // warm lights that rise slowly, pulse, and pass behind or in front of the bouquet
+    const { ca, sa, cb, sb } = cam, n = NARROW ? 22 : FF.length, fade = clamp((t - 1.5) / 3, 0, 1);
+    for (let i = 0; i < n; i++) {
+      const f = FF[i], u = ((f.y + t * f.v) % 3.2) / 3.2, y = -1.5 + u * 3.2;
+      const x = f.x + Math.sin(t * f.w * 3 + f.p) * 0.18, z = f.z + Math.cos(t * f.w * 2.3 + f.p) * 0.18;
+      const rx = x * ca + z * sa, rz = -x * sa + z * ca, ry = y * cb - rz * sb, rz2 = y * sb + rz * cb;
+      const cc = Math.floor(COLS / 2 + rx * SC), rr = Math.floor(ROWS / 2 - (ry + 0.08) * SC * 0.5);
+      if (cc < 0 || cc >= COLS || rr < 0 || rr >= ROWS) continue;
+      if (rz2 < ZB[rr * COLS + cc] - 0.05) continue;
+      const g = 0.5 + 0.5 * Math.sin(t * f.f * 2 + f.p), b = g * g * g, a = (0.18 + 0.82 * b) * sstep(u / 0.1) * sstep((1 - u) / 0.15) * fade;
+      ctx.fillStyle = `rgb(${f.col[0]},${f.col[1]},${f.col[2]})`;
+      if (b > 0.12) { ctx.globalAlpha = a * 0.5; for (const [hx, hy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.fillText(".", (cc + hx * KS + 0.5) * cw, (rr + hy * KS + PAD + 0.5) * ch); }   // glow around the light
+      ctx.globalAlpha = Math.min(1, a * 1.15); ctx.fillText(b > 0.55 ? "O" : b > 0.2 ? "o" : ".", (cc + 0.5) * cw, (rr + PAD + 0.5) * ch);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ---- pollen motes rising from open heads ---- */
+  const motes = Array.from({ length: reduce ? 0 : 26 }, (_, i) => ({ i, age: -1 }));
+  function spawnMote(m, t, fk) {
+    const open = heads.filter((k) => FB[k] > 0.6 && FPH[k] === 1); if (fk === undefined && !open.length) { m.age = -1; return; }
+    const f = fk !== undefined ? F[fk] : F[open[(Math.random() * open.length) | 0]], o = [f.c[0] + f.n[0] * f.R * 0.8 + gauss() * 0.12, f.c[1] + f.n[1] * f.R * 0.8 + gauss() * 0.08, f.c[2] + f.n[2] * f.R * 0.8 + gauss() * 0.12];
+    m.x = o[0]; m.y = o[1]; m.z = o[2]; m.vx = gauss() * 0.02; m.vy = 0.1 + Math.random() * 0.12; m.vz = gauss() * 0.02; m.life = 4 + Math.random() * 3; m.age = 0; m.ch = ".*+"[(Math.random() * 3) | 0]; m.gold = Math.random() < 0.7;
+  }
+
+
+  /* ---- a blue butterfly drifts around, lands on an open head, and leaves ---- */
+  const bf = { st: 0, t0: 0, next: 1e9, target: -1, x: 0, y: 0, z: 0, ph: 0, w: 0 };
+  const awayPos = (t) => { const k = stageEl.classList.contains("land") ? 0.62 : 1; return [1.75 * k * Math.sin(0.33 * t + 1), 0.35 + 0.55 * Math.sin(0.61 * t), 1.75 * k * Math.cos(0.33 * t + 1)]; };   // in the wide layout the visitors stay clear of the words
+  function updateButterfly(t, dt) {
+    if (bf.next === 1e9) bf.next = bloomEnd - 1;
+    const D_APP = 1.9, D_LAND = 3.8, D_LEAVE = 1.7;
+    if (bf.st === 0 && t >= bf.next) {
+      const cand = heads.filter((k) => FB[k] > 0.95 && FPH[k] === 1 && FZ[k] > 0.35);
+      if (cand.length) { bf.target = cand[(Math.random() * cand.length) | 0]; bf.st = 1; bf.t0 = t; } else bf.next = t + 1;
+    }
+    let w = 0;
+    if (bf.st === 1) { w = sstep((t - bf.t0) / D_APP); if (t - bf.t0 >= D_APP) { bf.st = 2; bf.t0 = t; sfx.sparkle(); let n = 0; for (const m of motes) if (m.age < 0 && n < 8) { spawnMote(m, t, bf.target); m.vy += 0.15; n++; } } }
+    else if (bf.st === 2) { w = 1; if (t - bf.t0 >= D_LAND) { bf.st = 3; bf.t0 = t; } }
+    else if (bf.st === 3) { w = 1 - sstep((t - bf.t0) / D_LEAVE); if (t - bf.t0 >= D_LEAVE) { bf.st = 0; bf.next = t + 8 + Math.random() * 6; } }
+    LANDK = bf.st >= 2 ? bf.target : -1;
+    LANDW = bf.st === 2 ? sstep((t - bf.t0) / 0.4) : bf.st === 3 ? 1 - sstep((t - bf.t0) / 0.6) : 0;
+    if (LANDK >= 0) DIP[LANDK] = Math.max(DIP[LANDK], LANDW);
+    bf.w = w; bf.ph += dt * PI2 * (3.4 - 2.6 * w);                    // wings beat fast in flight, slowly when resting
+    const a = awayPos(t); let px = a[0], py = a[1], pz = a[2];
+    if (bf.target >= 0 && w > 0) {
+      const f = F[bf.target], o = bf.target * 9, R = f.R * 0.7 + 0.1;
+      px += (f.c[0] + FV[o + 6] * R + FV[o] * 0.25 * f.R - px) * w; py += (f.c[1] + FV[o + 7] * R + FV[o + 1] * 0.25 * f.R - py) * w; pz += (f.c[2] + FV[o + 8] * R + FV[o + 2] * 0.25 * f.R - pz) * w;
+    }
+    py += 0.05 * Math.sin(t * 8) * (1 - 0.8 * w);
+    const hh = clamp((py + 1.35) / 2.5, 0, 1);
+    bf.x = px + Math.sin(t * 0.8 + hh * 1.4) * 0.05 * hh * hh + GX * 0.11 * hh * hh; bf.y = py; bf.z = pz + Math.cos(t * 0.6) * 0.03 * hh * hh;
+  }
+  function drawButterfly(t) {
+    const fadeIn = clamp((t - (bloomEnd - 2)) / 1.2, 0, 1); if (fadeIn <= 0) return;
+    const { ca, sa, cb, sb } = cam;
+    const rx = bf.x * ca + bf.z * sa, rz = -bf.x * sa + bf.z * ca, ry = bf.y * cb - rz * sb, rz2 = bf.y * sb + rz * cb;
+    const cc = Math.floor(COLS / 2 + rx * SC), rr = Math.floor(ROWS / 2 - (ry + 0.08) * SC * 0.5);
+    if (cc < -6 || cc > COLS + 5 || rr < 3 || rr >= ROWS - 3) return;
+    if (cc >= 0 && cc < COLS && rz2 < ZB[rr * COLS + cc] - 0.05) return;        // passing behind the bouquet
+    const Wd = 1 + Math.round((NARROW ? 1 : 2) * (0.5 + 0.5 * Math.sin(bf.ph)));              // wing half-width in cells, beating
+    ctx.globalAlpha = fadeIn;
+    const put = (dx, dr, chr, col) => { ctx.fillStyle = col; ctx.fillText(chr, (cc + dx * KS + 0.5) * cw, (rr + dr * KS + PAD + 0.5) * ch); };
+    const span = { "-1": Wd, "0": Wd, "1": Math.max(1, Wd - 1) };
+    for (const sg of [-1, 1]) for (let dr = -1; dr <= 1; dr++) {
+      const wmax = span[dr];
+      for (let dx = 1; dx <= wmax; dx++) {
+        const edge = dx === wmax && wmax > 1, low = dr >= 1, tone = low ? "rgb(150,120,255)" : dx <= 1 ? "rgb(60,130,255)" : "rgb(110,190,255)";
+        put(sg * dx, dr, edge ? "*" : dr === 0 ? "@" : "%", edge ? "rgb(225,242,255)" : tone);
+      }
+    }
+    for (let dr = -1; dr <= 1; dr++) put(0, dr, "|", "rgb(235,238,255)");
+    put(-1, -2, "\\", "rgb(235,238,255)"); put(1, -2, "/", "rgb(235,238,255)");
+    ctx.globalAlpha = 1;
+  }
+
+  /* ---- a bee works through two or three open heads, then goes ---- */
+  const bee = { st: 0, t0: 0, next: 1e9, target: -1, left: 0, from: [0, 0, 0], x: 0, y: 0, z: 0, ph: 0, face: 1, px: 0 };
+  const beeAway = (t) => { const k = stageEl.classList.contains("land") ? 0.62 : 1; return [k * (1.45 * Math.sin(0.55 * t + 3) + 0.25 * Math.sin(1.7 * t)), -0.05 + 0.5 * Math.sin(0.9 * t + 1), k * 1.45 * Math.cos(0.55 * t + 3)]; };
+  const beeSpot = (k) => { const f = F[k], o = k * 9, R = f.R * 0.55 + 0.06; return [f.c[0] + FV[o + 6] * R + FV[o] * 0.2 * f.R, f.c[1] + FV[o + 7] * R + FV[o + 1] * 0.2 * f.R, f.c[2] + FV[o + 8] * R + FV[o + 2] * 0.2 * f.R]; };
+  const pickHead = (not) => { const c = heads.filter((k) => k !== not && FB[k] > 0.95 && FPH[k] === 1 && FZ[k] > 0.3); return c.length ? c[(Math.random() * c.length) | 0] : -1; };
+  const blend = (a, b, w) => [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w];
+  function updateBee(t, dt) {
+    if (bee.next === 1e9) bee.next = bloomEnd - 4;
+    const D_GO = 1.3, D_WORK = 2.4, D_OUT = 1.3;
+    let pos = beeAway(t), jit = 1;
+    if (bee.st === 0 && t >= bee.next) {
+      const k = pickHead(-1);
+      if (k >= 0) { bee.target = k; bee.left = 2 + ((Math.random() * 2) | 0); bee.from = pos; bee.st = 1; bee.t0 = t; } else bee.next = t + 1;
+    }
+    if (bee.st === 1) {
+      const w = sstep((t - bee.t0) / D_GO); pos = blend(bee.from, beeSpot(bee.target), w); jit = 0.5;
+      if (t - bee.t0 >= D_GO) { bee.st = 2; bee.t0 = t; let n = 0; for (const m of motes) if (m.age < 0 && n < 3) { spawnMote(m, t, bee.target); m.vy += 0.1; n++; } }
+    } else if (bee.st === 2) {
+      const to = beeSpot(bee.target); pos = [to[0] + 0.03 * Math.sin(t * 5), to[1] + 0.02 * Math.sin(t * 7), to[2] + 0.03 * Math.cos(t * 5)]; jit = 0.1;
+      DIP[bee.target] = Math.max(DIP[bee.target], 0.35 * sstep((t - bee.t0) / 0.3));
+      if (t - bee.t0 >= D_WORK) {
+        bee.left--; const k = bee.left > 0 ? pickHead(bee.target) : -1; bee.from = pos; bee.t0 = t;
+        if (k >= 0) { bee.target = k; bee.st = 1; } else bee.st = 3;
+      }
+    } else if (bee.st === 3) {
+      const w = sstep((t - bee.t0) / D_OUT); pos = blend(bee.from, beeAway(t), w);
+      if (t - bee.t0 >= D_OUT) { bee.st = 0; bee.next = t + 7 + Math.random() * 6; }
+    }
+    bee.ph += dt * 9;
+    const py = pos[1] + 0.07 * Math.sin(t * 7) * jit, hh = clamp((py + 1.35) / 2.5, 0, 1);
+    bee.x = pos[0] + Math.sin(t * 0.8 + hh * 1.4) * 0.05 * hh * hh + GX * 0.11 * hh * hh; bee.y = py; bee.z = pos[2] + Math.cos(t * 0.6) * 0.03 * hh * hh;
+  }
+  function drawBee(t) {
+    const fadeIn = clamp((t - (bloomEnd - 5)) / 1, 0, 1); if (fadeIn <= 0) return;
+    const { ca, sa, cb, sb } = cam;
+    const rx = bee.x * ca + bee.z * sa, rz = -bee.x * sa + bee.z * ca, ry = bee.y * cb - rz * sb, rz2 = bee.y * sb + rz * cb;
+    const cc = Math.floor(COLS / 2 + rx * SC), rr = Math.floor(ROWS / 2 - (ry + 0.08) * SC * 0.5);
+    const dx0 = rx - bee.px; if (Math.abs(dx0) > 0.004) bee.face = dx0 > 0 ? 1 : -1; bee.px = rx;
+    if (cc < -6 || cc > COLS + 5 || rr < 3 || rr >= ROWS - 3) return;
+    if (cc >= 0 && cc < COLS && rz2 < ZB[rr * COLS + cc] - 0.05) return;
+    ctx.globalAlpha = fadeIn;
+    const put = (dx, dr, chr, col) => { ctx.fillStyle = col; ctx.fillText(chr, (cc + dx * KS + 0.5) * cw, (rr + dr * KS + PAD + 0.5) * ch); };
+    for (let dr = 0; dr <= 1; dr++) for (let dx = -2; dx <= 2; dx++) { const dark = (dx + 3) % 2 === 1; put(dx, dr, dark ? "#" : "@", dark ? "rgb(120,68,18)" : "rgb(255,208,40)"); }   // a small striped body
+    put(bee.face * 3, 0, "O", "rgb(255,236,180)"); put(-bee.face * 3, 1, bee.face > 0 ? "<" : ">", "rgb(120,68,18)");
+    if (Math.floor(bee.ph) % 2 === 0) { put(-1, -1, "\\", "rgb(225,240,255)"); put(1, -1, "/", "rgb(225,240,255)"); }
+    else { put(-1, -1, "-", "rgb(225,240,255)"); put(1, -1, "-", "rgb(225,240,255)"); }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ---- pointer ---- */
+  const ptr = { x: 0, y: 0, tx: 0, ty: 0, s: 0, on: false };
+  const at = (e) => { const b = cv.getBoundingClientRect(); ptr.tx = e.clientX - b.left; ptr.ty = e.clientY - b.top; if (!ptr.on) { ptr.x = ptr.tx; ptr.y = ptr.ty; } ptr.on = true; };
+  /* ---- taps: an open head sheds petals, a fading one comes back, a bud opens ---- */
+  function tapHead(k, t) {
+    const f = F[k]; TAP[k] = t;
+    if (f.bud) return;
+    const ph = FPH[k], C = cycLen(f);
+    sfx.tap(ph === 1 ? 0 : ph === 2 ? 1 : 2);
+    if (ph === 1) {                                                    // shake a few outer petals loose
+      let n = 0;
+      for (let tries = 0; n < 3 && tries < 14; tries++) { const pid = k * 40 + OFFS[3] + ((Math.random() * 11) | 0); if (FALL[pid] < 0) { FALL[pid] = t + n * 0.12; n++; } }
+      let m2 = 0; for (const m of motes) if (m.age < 0 && m2 < 5) { spawnMote(m, t, k); m2++; }
+    } else if (ph === 2) {                                             // bring it back: a new bud, then it blooms
+      f.start = t - (C - 1.6); f.born = t; FALL.fill(-1, k * 40, k * 40 + 40);
+    } else if (ph === 3) { f.start = t - (C - 0.25); }                 // a resting bud opens now
+    else if (FT[k] < 0) f.start = t;                                   // a bud that has not opened yet
+  }
+  const tap = (e) => {
+    const b = cv.getBoundingClientRect(), c0 = Math.floor((e.clientX - b.left) / cw), r0 = Math.floor((e.clientY - b.top) / ch) - PAD;
+    let fid = -1;
+    for (let rad = 0, rmax = Math.ceil(2 * GS); rad <= rmax && fid < 0; rad++) for (let dr = -rad; dr <= rad && fid < 0; dr++) for (let dc = -rad; dc <= rad; dc++) {
+      if (Math.max(Math.abs(dr), Math.abs(dc)) !== rad) continue;
+      const c = c0 + dc, r = r0 + dr; if (c < 0 || c >= COLS || r < 0 || r >= ROWS) continue;
+      const i = OWN[r * COLS + c]; if (i >= 0 && T[i] === 2) { fid = FID[i]; break; }
+    }
+    if (fid >= 0) tapHead(fid, (performance.now() - start) / 1000);
+  };
+  let down = null;
+  if (!reduce) {
+    cv.addEventListener("pointermove", at);
+    cv.addEventListener("pointerdown", (e) => { at(e); down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    cv.addEventListener("pointerleave", () => { ptr.on = false; });
+    cv.addEventListener("pointercancel", () => { down = null; ptr.on = false; });
+    cv.addEventListener("pointerup", (e) => {
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12 && performance.now() - down.t < 450) tap(e);
+      down = null; if (e.pointerType !== "mouse") ptr.on = false;
+    });
+  }
+
+  /* ---- one frame ---- */
+  let nextFall = 0, lastStat = "";
+  const stat = { textContent: "" };                               // (the status label is gone; the bloom still reports here)
+  function shed(t) {                                                // an outer petal lets go
+    const fi = heads[(Math.random() * heads.length) | 0], pid = fi * 40 + 21 + ((Math.random() * 11) | 0);
+    if (FPH[fi] === 1 && FW[fi] < 0.02 && FALL[pid] < 0) FALL[pid] = t;
+  }
+  function updateWind(t) {                                           // now and then a breeze bends the whole bouquet one way, shivers the leaves, and shakes a few petals and pollen loose
+    if (gNext === 1e9) gNext = bloomEnd + 6;
+    const GD = 5;
+    if (gT0 < 0 && t >= gNext) {
+      gT0 = t; gDir = -gDir; gShed = []; for (let q = 0; q < 4; q++) gShed.push(t + 0.5 + Math.random() * 2.6);
+      let n = 0; for (const m of motes) if (m.age < 0 && n < 8) { spawnMote(m, t); n++; }
+    }
+    if (gT0 >= 0) { const u = (t - gT0) / GD; if (u >= 1) { gT0 = -1; gNext = t + 16 + Math.random() * 10; GA = 0; } else GA = sstep(u / 0.3) * (1 - sstep((u - 0.3) / 0.7)); }
+    GX = gDir * GA * (1 + 0.1 * Math.sin(t * 6));
+    for (let q = gShed.length - 1; q >= 0; q--) if (t >= gShed[q]) { shed(t); gShed.splice(q, 1); }
+    sfx.wind(GA);
+  }
+  function frame(t, dt, still) {
+    ZM = still ? 1 : 0.9 + (NARROW ? 0.1 : 0.14) * (1 - (1 - clamp(t / 18, 0, 1)) ** 3); SC = SCALE * ZM;   // the view eases in over the first moments, then holds
+    if (!still) updateWind(t); else { GX = 0; GA = 0; }
+    DIP.fill(0);
+    if (!still) for (const k of heads) { const a = t - TAP[k]; if (a >= 0 && a < 0.9) DIP[k] = Math.max(DIP[k], 0.6 * (1 - sstep(a / 0.9))); }
+    if (!still) { updateButterfly(t, dt); updateBee(t, dt); sfx.buzz(clamp((t - (bloomEnd - 5)) / 1, 0, 1) * (bee.st === 2 ? 0.011 : bee.st ? 0.006 : 0), t); }
+    flowers(t, still);
+    if (!still) petals(t);
+    if (!still && t > bloomEnd + 0.3 && t >= nextFall) {                       // an outer petal lets go
+      shed(t);
+      nextFall = t + 1.6 + Math.random() * 2.4;
+    }
+    project(t, still); colourise(t);
+
+    ctx.clearRect(0, 0, W, H); ctx.font = FONT1;
+    const fade = Math.min(1, t / 1.2);
+    for (const s of bgStars) { ctx.globalAlpha = s.a * fade * (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * s.f + s.p))); ctx.fillStyle = s.col; ctx.fillRect(s.x * W, s.y * H, s.s, s.s); }
+    ptr.x += (ptr.tx - ptr.x) * 0.3; ptr.y += (ptr.ty - ptr.y) * 0.3; ptr.s += ((ptr.on ? 1 : 0) - ptr.s) * 0.12;
+    const kc = GS, R0 = 9 * kc, usePtr = ptr.s > 0.01;
+    const put = (idx, g, r, gC, b, a, boost) => {
+      const c = idx % COLS, rw = (idx / COLS) | 0; let x = (c + 0.5) * cw, y = (rw + PAD + 0.5) * ch;
+      if (usePtr) {
+        const dx = x - ptr.x, dy = y - ptr.y, d = Math.hypot(dx, dy) / cw;
+        if (d < R0) { const f = (1 - d / R0) ** 2 * ptr.s, m = d < 0.05 ? 0 : (f * 3.4 * kc) / d; x += dx * m; y += dy * m; boost += f * 0.6; }
+      }
+      if (boost > 0.03) { r += (255 - r) * boost; gC += (255 - gC) * boost; b += (255 - b) * boost; }
+      ctx.globalAlpha = a; ctx.fillStyle = `rgb(${r | 0},${gC | 0},${b | 0})`; ctx.fillText(g, x, y);
+    };
+    drawMoon(t);
+    for (const s of gridStars) if (OWN[s.idx] < 0) put(s.idx, s.ch, s.col[0], s.col[1], s.col[2], still ? 0.7 : 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * s.f + s.p)), 0);
+    if (usePtr) {
+      for (let idx = 0; idx < NC; idx++) {
+        if (CODE[idx] === 0) continue;
+        put(idx, GLINT[idx] ? "*" : CHS[CODE[idx]], CRR[idx], CGG[idx], CBB[idx], 1, GLINT[idx] ? 0.85 : 0);
+      }
+    } else {
+      ctx.globalAlpha = 1; let prev = -1;
+      for (let idx = 0; idx < NC; idx++) {
+        const code = CODE[idx]; if (code === 0) continue;
+        let r = CRR[idx], g = CGG[idx], b = CBB[idx]; const gl = GLINT[idx];
+        if (gl) { r += (255 - r) * 0.85; g += (255 - g) * 0.85; b += (255 - b) * 0.85; }
+        const q = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+        if (q !== prev) { ctx.fillStyle = COLSTR[q]; prev = q; }
+        ctx.fillText(gl ? "*" : CHS[code], CX[idx], CY[idx]);
+      }
+    }
+    if (!still) {
+      const { ca, sa, cb, sb } = cam; ctx.font = FONTK;
+      drawFloor(t); drawLitter(t); drawFireflies(t);
+      for (const m of motes) {
+        if (m.age < 0) { if (t > 1.5 && Math.random() < 0.02) spawnMote(m, t); else continue; }
+        m.age += dt; m.vx += GX * 0.5 * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt;
+        if (m.age > m.life) { m.age = -1; continue; }
+        const rx = m.x * ca + m.z * sa, rz = -m.x * sa + m.z * ca, ry = m.y * cb - rz * sb;
+        ctx.globalAlpha = Math.sin(Math.PI * m.age / m.life) * 0.9; ctx.fillStyle = m.gold ? "#ffd78a" : "#ffc2d6";
+        ctx.fillText(m.ch, (COLS / 2 + rx * SC) * cw, (ROWS / 2 - (ry + 0.08) * SC * 0.5 + PAD) * ch);
+      }
+      drawButterfly(t); drawBee(t);
+      let nb = 0, nf = 0, nu = 0, nr = 0; for (const k of heads) { const p = FPH[k]; if (p === 1) nb++; else if (p === 2) nf++; else if (p === 3) nr++; else nu++; }
+      const parts = []; if (nb) parts.push(`${nb} in bloom`); if (nf) parts.push(`${nf} fading`); if (nu) parts.push(`${nu} opening`); if (nr) parts.push(`${nr} budding`);
+      const txt = nu === heads.length ? `${nu} peonies, all buds` : parts.join(" \u00b7 ");
+      if (txt !== lastStat) { stat.textContent = txt; lastStat = txt; }
+    } else stat.textContent = `${heads.length} of ${heads.length} peonies in bloom`;
+    ctx.globalAlpha = 1;
+  }
+
+  /* ---- love note: each word fades up out of the dark ---- */
+  const note = document.getElementById("note"), parts = [...note.querySelectorAll(".m")], fullText = note.textContent.replace(/\s+/g, " ").trim();
+  const words = [];
+  for (const part of parts) {
+    const toks = part.textContent.trim().split(/\s+/); part.textContent = ""; part.setAttribute("aria-hidden", "true");
+    toks.forEach((tk, i) => { const s = document.createElement("span"); s.className = "w" + (reduce ? " on" : ""); s.textContent = tk; part.appendChild(s); if (i < toks.length - 1) part.appendChild(document.createTextNode(" ")); words.push(s); });
+  }
+  const sr = document.createElement("span"); sr.className = "sr"; sr.textContent = fullText; note.prepend(sr);
+  if (!reduce) document.documentElement.classList.add("js");
+  let shown = reduce ? words.length : 0;
+  function type(t) {
+    const n = Math.max(0, Math.min(words.length, Math.floor((t - (bloomEnd + 1.2)) * 2.6)));
+    for (; shown < n; shown++) words[shown].classList.add("on");
+    for (; shown > n; shown--) words[shown - 1].classList.remove("on");
+  }
+
+  /* ---- sound: always on (the first touch starts it where a browser needs one); everything is synthesised, there are no audio files ---- */
+  const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];                    // C major pentatonic
+  const CHORDS = [[130.81, 196, 329.63, 493.88], [110, 164.81, 261.63, 392], [87.31, 130.81, 220, 329.63], [130.81, 196, 293.66, 329.63]];   // Cmaj7, Am9, Fmaj7, Cadd9
+  const snd = { on: false, ctx: null, ci: 0, lastLand: -9 };
+  const sfx = {
+    chime(f, vol, dur = 2.4, when = 0) {
+      if (!snd.on) return;
+      const c = snd.ctx, n = c.currentTime + when, o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain();
+      o.frequency.value = f; o2.frequency.value = f * 2.01; g2.gain.value = 0.22;
+      g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(vol, n + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, n + dur);
+      o.connect(g); o2.connect(g2); g2.connect(g); g.connect(snd.bus);
+      o.start(n); o2.start(n); o.stop(n + dur + 0.1); o2.stop(n + dur + 0.1);
+    },
+    arp(notes, gap, vol) { notes.forEach((f, i) => sfx.chime(f, vol, 2.2, i * gap)); },
+    land(t) { if (!snd.on || t - snd.lastLand < 0.45 || Math.random() > 0.45) return; snd.lastLand = t; sfx.chime(PENTA[(Math.random() * 5) | 0] * 0.5, 0.035, 2.2); },   // petals landing: a sparse, soft plink
+    open(k) { sfx.chime(PENTA[F[k].ord % 8], 0.05, 2.6); },                                         // a head starts to bloom: the first bloom plays as a rising run
+    sparkle() { sfx.chime(PENTA[7], 0.03, 1.8); sfx.chime(PENTA[5], 0.025, 1.8, 0.11); },
+    tap(kind) { if (kind === 0) sfx.arp([PENTA[5], PENTA[3], PENTA[1]], 0.09, 0.06); else if (kind === 1) sfx.arp([PENTA[0], PENTA[2], PENTA[3], PENTA[5]], 0.12, 0.06); else sfx.arp([PENTA[1], PENTA[3], PENTA[5], PENTA[7]], 0.1, 0.06); },
+    wind(a) { if (!snd.on || !snd.windG) return; const n = snd.ctx.currentTime; snd.windG.gain.setTargetAtTime(a * 0.035, n, 0.3); snd.windF.frequency.setTargetAtTime(320 + 420 * a, n, 0.3); },
+    buzz(level, t) { if (!snd.on) return; const n = snd.ctx.currentTime; snd.buzzG.gain.setTargetAtTime(level, n, 0.12); snd.buzzO.frequency.setTargetAtTime(165 + 24 * Math.sin(t * 6.5), n, 0.05); },
+  };
+  function audioInit() {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    const c = new AC(), master = c.createGain(), comp = c.createDynamicsCompressor(), bus = c.createGain();
+    master.gain.value = 0; comp.threshold.value = -18; comp.ratio.value = 4; master.connect(comp); comp.connect(c.destination); bus.connect(master);
+    const dl = c.createDelay(1), fb = c.createGain(), wet = c.createGain(), lp = c.createBiquadFilter();       // a soft echo gives the chimes some room
+    dl.delayTime.value = 0.34; fb.gain.value = 0.38; wet.gain.value = 0.32; lp.type = "lowpass"; lp.frequency.value = 2600;
+    bus.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(wet); wet.connect(master);
+    const padG = c.createGain(), padF = c.createBiquadFilter(); padG.gain.value = 0.05; padF.type = "lowpass"; padF.frequency.value = 800; padG.connect(padF); padF.connect(bus);
+    snd.pad = CHORDS[0].map((f, i) => {                                                                       // four slowly breathing voices
+      const o = c.createOscillator(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain();
+      o.type = i === 2 ? "triangle" : "sine"; o.frequency.value = f; o.detune.value = (i - 1.5) * 5; g.gain.value = 0.25; l.frequency.value = 0.05 + i * 0.023; lg.gain.value = 0.2;
+      l.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(padG); o.start(); l.start(); return o;
+    });
+    const bo = c.createOscillator(), bp = c.createBiquadFilter(), bg = c.createGain();                       // the bee
+    bo.type = "sawtooth"; bo.frequency.value = 170; bp.type = "bandpass"; bp.frequency.value = 420; bp.Q.value = 1.2; bg.gain.value = 0; bo.connect(bp); bp.connect(bg); bg.connect(master); bo.start();
+    const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = nb.getChannelData(0); for (let q = 0; q < nd.length; q++) nd[q] = Math.random() * 2 - 1;   // the wind: filtered noise, silent until a gust
+    const ns = c.createBufferSource(), wf = c.createBiquadFilter(), wg = c.createGain(); ns.buffer = nb; ns.loop = true; wf.type = "bandpass"; wf.frequency.value = 320; wf.Q.value = 0.7; wg.gain.value = 0; ns.connect(wf); wf.connect(wg); wg.connect(master); ns.start();
+    Object.assign(snd, { ctx: c, master, bus, buzzO: bo, buzzG: bg, windG: wg, windF: wf });
+    return true;
+  }
+  async function setSound(on) {
+    if (on && !snd.ctx && !audioInit()) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = on ? "playback" : "auto"; } catch (e) {}
+    const c = snd.ctx; snd.on = on;
+    if (on) {
+      c.resume().catch(() => {}); snd.master.gain.setTargetAtTime(0.9, c.currentTime, 0.6);
+      clearInterval(snd.timer); snd.timer = setInterval(() => { snd.ci = (snd.ci + 1) % CHORDS.length; snd.pad.forEach((o, i) => o.frequency.setTargetAtTime(CHORDS[snd.ci][i], c.currentTime, 1.8)); }, 14000);
+      sfx.arp([PENTA[0], PENTA[2], PENTA[4]], 0.14, 0.05);
+    }
+  }
+  document.addEventListener("visibilitychange", () => { if (!snd.ctx || !snd.on) return; if (document.hidden) snd.ctx.suspend(); else snd.ctx.resume(); });
+  const gate = document.getElementById("gate");
+  let gateOn = !reduce;                                              // the story waits (closed buds) until we know whether sound can play
+  function begin() { if (!gateOn) return; gateOn = false; start = performance.now() - 1200; last = performance.now(); gate.classList.add("gone"); setTimeout(() => { gate.hidden = true; }, 1000); }
+  function unlock() { if (snd.on && snd.ctx && snd.ctx.state === "running") return; setSound(true); begin(); }
+  gate.addEventListener("click", unlock);
+  for (const ev of ["pointerdown", "keydown", "touchend"]) addEventListener(ev, unlock, { passive: true });   // any first touch starts the sound
+  setTimeout(function boot() {
+    if (!audioInit()) { begin(); return; }                           // no Web Audio here: just show the scene
+    snd.ctx.resume().catch(() => {});
+    setTimeout(() => { if (snd.ctx.state === "running") { setSound(true); begin(); } else if (!reduce) gate.hidden = false; }, 300);   // browsers that allow it start straight away; the rest show the gate
+  }, 0);
+
+  /* ---- run ---- */
+  let start = performance.now() - 1200, last = performance.now();     // first visit starts a moment into the story
+  let cost = 8, lastStride = 0, lastDraw = 0;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (now - lastDraw < 30) return;                                   // draw at 30 fps: plenty for characters, half the work
+    lastDraw = now;
+    const t = gateOn ? 0 : (now - start) / 1000, dt = Math.min(0.08, (now - last) / 1000); last = now;
+    const c0 = performance.now();
+    frame(t, dt, false); type(t);
+    cost = cost * 0.9 + (performance.now() - c0) * 0.1;
+    if (cost > 20 && STRIDE < 4 && now - lastStride > 700) { STRIDE++; lastStride = now; }   // slow device: draw fewer points
+    else if (cost > 24 && STRIDE >= 3 && dprCap === 3 && W < 520 && now - lastStride > 2500) { dprCap = 2; lastStride = now; STRIDE = 1; size(); cost = 12; }   // phone still slow: 2x pixels first
+    else if (cost > 26 && STRIDE >= 3 && now - lastStride > 2500 && COLS > COLMIN) { colCap = Math.max(COLMIN, Math.round((COLS * 0.8) / 4) * 4); STRIDE = 1; lastStride = now; size(); cost = 12; }   // still slow: a coarser grid
+  }
+  new ResizeObserver(size).observe(pageEl); addEventListener("resize", size);
+  size();
+  if (document.fonts && document.fonts.load) document.fonts.load("700 12px 'JetBrains Mono'").then(size).catch(() => {});
+  if (!reduce) requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
